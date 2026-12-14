@@ -1,0 +1,33 @@
+{
+  "device": "mps",
+  "chip": "Apple M4 Pro",
+  "platform": "macOS-27.0.1-arm64-arm-64bit",
+  "python": "3.12.13",
+  "torch": "2.8.0",
+  "diffusers": "0.35.2",
+  "transformers": "4.56.2",
+  "models": {
+    "base": [
+      "PixArt-alpha/PixArt-XL-2-512x512",
+      "50f702106901db6d0f8b67eb88e814c56ded2692"
+    ],
+    "dit": [
+      "PixArt-alpha/PixArt-XL-2-256x256",
+      "5943a94f78ebef0bcd04b6ea85d888220d696836"
+    ],
+    "clip": [
+      "openai/clip-vit-base-patch32",
+      "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
+    ]
+  },
+  "steps": 20,
+  "guidance": 4.5,
+  "batch_size": 1,
+  "warmup": 3,
+  "image_size": 256,
+  "precision": "fp16",
+  "scheduler": "DPM-Solver++ 2M",
+  "cache": false,
+  "memory": "allocated_sampled_mps_2ms",
+  "data_sha256": "e613f968cf5081f5bbe0057410e3063c645cd5df6f35dd91871b426bfbcac6d7"
+}

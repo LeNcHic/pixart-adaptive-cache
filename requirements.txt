@@ -1,0 +1,13 @@
+# Python 3.12
+torch==2.8.0
+torchvision==0.23.0
+diffusers==0.35.2
+transformers==4.56.2
+accelerate==1.10.1
+sentencepiece==0.2.1
+protobuf==6.32.1
+numpy==2.3.5
+safetensors>=0.4.5,<1
+requests>=2.32,<3
+Pillow>=10
+reportlab>=4.2,<5

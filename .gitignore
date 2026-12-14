@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+tmp/
+weights/
+runs/
+*.zip
+.ipynb_checkpoints/
+
+output/
