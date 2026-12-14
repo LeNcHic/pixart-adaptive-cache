@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixArt-α · Сравнение кэширования</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f6f3;color:#172f3c;margin:0;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1250px;padding:24px 36px 60px;margin:auto}
+header,.row,.methods,.line,.legend,.images,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header,.row,.line{justify-content:space-between}header{border-bottom:1px solid #c5d3d2;padding-bottom:14px;color:#475e65;font-size:14px}
+header b{color:#006c65;font-size:18px}h1{font: bold 34px/1.12 Georgia,serif;letter-spacing:-.6px;margin:22px 0 12px}
+h2{font-size:20px;margin:0}p{margin:0}small,#status,.legend,#meta,.hint{font-size:14px;color:#485f69}
+button,select{border:1px solid #bfcece;border-radius:6px;padding:10px 14px;background:white;font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #dba260}button:hover,select:hover{border-color:#006c65}button:disabled{opacity:.58;cursor:wait}
+#start{background:#006c65;color:white;font-weight:600;border-color:#006c65}button.active{background:#173942;color:white;border-color:#173942}
+.controls{gap:10px}#status{min-height:23px;margin-bottom:10px}
+#prompt{font-size:19px;font-weight:600;line-height:1.25;max-width:860px}
+#meta{margin:6px 0 17px}#showcase{display:grid;grid-template-columns:1.13fr 1fr;gap:32px}
+.images{flex-wrap:nowrap;align-items:start;gap:12px}
+figure{margin:0;flex:1;min-width:0}img{width:100%;display:block;aspect-ratio:1;object-fit:contain;background:#d7e4e0;border-radius:4px}
+figcaption{font-size:15px;font-weight:600;display:flex;justify-content:space-between;margin-top:7px}
+.methods{gap:6px;margin-bottom:12px}.methods button{padding:7px 10px;font-size:15px}.methods button.active{background:#006c65}
+#spec{font-size:15px;color:#45606b}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}td,th{text-align:right;padding:6px 7px;border-bottom:1px solid #d3dddd}
+td:first-child,th:first-child{text-align:left;padding-left:0}th{font-weight:500;color:#526972;font-size:13px}
+#compare td:last-child{font-weight:600;color:#006c65}
+#timeline{margin-top:18px;padding:16px 0;border-top:1px solid #c5d3d2}
+.legend{gap:13px}.legend span:before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;background:#006c65}
+.legend .skip:before{background:#efbb8d}
+#steps{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin:10px 0 6px}
+#steps button{padding:7px 0;background:#006c65;border:none;color:white;font-weight:600;border-radius:3px}
+#steps button.skip{background:#efbb8d;color:#49270e}#steps button.chosen{outline:2px solid #173942;outline-offset:1px}
+#stepinfo{color:#355868;font-size:15px;min-height:23px}
+#summary{border-top:1px solid #c5d3d2;padding-top:16px;overflow:auto}#summary table{min-width:640px}#summary td{padding-top:10px;padding-bottom:10px}
+#summary tr.current{background:#e0eeeb}#summary tr.current td:first-child{color:#006c65;font-weight:600}
+[hidden]{display:none!important}#reset{padding:9px 11px;font-size:14px}
+@media(max-width:970px){#showcase{grid-template-columns:1fr;gap:20px}main{padding:18px}#steps{grid-template-columns:repeat(10,1fr)}h1{font-size:28px}#prompt{font-size:17px}.images{gap:8px}figcaption{flex-direction:column}}
+</style>
+<main>
+<header><b>PixArt-α XL/2</b><span>COCO val2017 · 256 × 256 · 20 шагов · CFG 4,5</span><span id="mode"></span></header>
+<div class="row"><h1>Что меняет кэширование</h1>
+<div class="controls"><select id="pick" aria-label="Пример по LPIPS двух порогов"></select><button id="start">Сгенерировать заново</button><button id="reset" hidden>Вернуть замеры</button></div></div>
+<div id="status" aria-live="polite"></div>
+<p id="prompt"></p><div id="meta"></div>
+<section id="showcase">
+<div class="images">
+<figure><img id="original" alt="Генерация без кэша"><figcaption>Без кэша <span id="refTime"></span></figcaption></figure>
+<figure><img id="cached" alt="Генерация с кэшем"><figcaption><span id="variant"></span><span id="varTime"></span></figcaption></figure>
+</div>
+<div>
+<div class="methods" id="methods"></div><p id="spec"></p>
+<table id="compare"><thead><tr><th>Один запрос</th><th>Без кэша</th><th>С кэшем</th></tr></thead><tbody></tbody></table>
+<p class="hint">LPIPS показывает отличие от эталона. Чем выше CLIPScore, тем ближе изображение к тексту.</p>
+</div>
+</section>
+<section id="timeline"><div class="line"><h2 id="stepTitle"></h2><div class="legend"><span>Пересчёт</span><span class="skip">Из кэша</span></div></div>
+<div id="steps"></div><p id="stepinfo" aria-live="polite"></p></section>
+<section id="summary"><h2>Все 200 тестовых запросов</h2>
+<table><thead><tr><th>Обновление</th><th>Среднее, с</th><th>Ускорение</th><th>Пик, ГиБ</th><th>LPIPS ↓</th><th>CLIPScore ↑</th><th>Пропусков</th></tr></thead>
+<tbody></tbody></table>
+<p class="hint">Архивный прогон на Apple M4 Pro. Пик памяти активных тензоров MPS измерен с паузой 2 мс между опросами. Время включает проверку кэша и декодирование VAE.</p></section>
+</main>
+<script>
+const data=/*PAYLOAD*/;
+const $=id=>document.getElementById(id),fmt=(x,n=2)=>Number(x).toFixed(n).replace('.',',');
+let kind='dual',live=null,selected=1;
+const example=()=>data.examples[Number($('pick').value)];
+const current=()=>live||example().images;
+function tr(parent,values,id){
+ const r=parent.insertRow(); if(id)r.id=id;
+ for(const v of values)r.insertCell().textContent=v;
+}
+function inspect(i){
+ selected=i;const rec=current()[kind],p=data.methods[kind].policy;
+ const last=rec.mask.lastIndexOf('1',i-1);
+ let desc='Шаг '+(i+1)+'. ';
+ if(!i||i===19)desc+='Обязательный пересчёт.';
+ else if(p.interval)desc+='Фиксированный интервал k = '+p.interval+'.';
+ else{
+   let sum=0; for(let t=last+1;t<=i;t++)sum+=rec.changes[t];
+   const tau=i<10?p.early:p.late;
+   desc+='Изменение '+fmt(rec.changes[i],4)+', сумма '+fmt(sum,4)+', порог '+fmt(tau,4)+'.';
+   if(i-last===4)desc+=' Достигнут лимит пропусков.';
+ }
+ if(rec.mask[i]==='0')desc+=' Поправка с шага '+(last+1)+'.';
+ else if(i>0&&i<19)desc+=' Кэш обновлён.';
+ $('stepinfo').textContent=desc;
+ [...$('steps').children].forEach((b,j)=>b.classList.toggle('chosen',i===j));
+}
+function draw(){
+ const eg=example(),rec=current()[kind],ref=current().baseline,method=data.methods[kind];
+ $('prompt').textContent=eg.row.prompt;
+ $('meta').textContent='COCO '+eg.row.caption_id+' · seed '+eg.row.seed+' · одинаковый начальный шум';
+ $('mode').textContent=live?'Новый запуск':data.token?'Локальное демо':'Сохранённые результаты';
+ $('reset').hidden=!live;
+ $('status').textContent=live?'Выполнены четыре генерации. Ниже приведены исходные итоги теста.':eg.local?'Примеры пересчитаны на этом устройстве. Порядок соответствует исходному тесту.':'Примеры отсортированы по LPIPS варианта с двумя порогами. Показаны сохранённые замеры.';
+ $('original').src=ref.image;$('cached').src=rec.image;
+ $('variant').textContent=method.label;$('refTime').textContent=fmt(ref.seconds,3)+' с';$('varTime').textContent=fmt(rec.seconds,3)+' с';
+ $('spec').textContent=method.desc;
+ document.querySelectorAll('#methods button').forEach(b=>{b.classList.toggle('active',kind===b.dataset.kind);b.setAttribute('aria-pressed',kind===b.dataset.kind)});
+ const table=$('compare').tBodies[0];table.replaceChildren();
+ tr(table,['Ускорение','1,00×',fmt(ref.seconds/rec.seconds)+'×']);
+ tr(table,['Пик памяти, ГиБ',fmt(ref.peak_bytes/2**30,3),fmt(rec.peak_bytes/2**30,3)]);
+ tr(table,['LPIPS','0,000',fmt(rec.lpips,3)]);
+ tr(table,['CLIPScore',fmt(ref.clip_score),fmt(rec.clip_score)]);
+ $('stepTitle').textContent='Пропущено '+[...rec.mask].filter(c=>c==='0').length+' из 20 пересчётов группы блоков';
+ $('steps').replaceChildren();
+ [...rec.mask].forEach((v,i)=>{const b=document.createElement('button');b.textContent=i+1;b.className=v==='0'?'skip':'';b.onclick=()=>inspect(i);b.title=v==='0'?'Повторное использование':'Полный расчёт';$('steps').append(b)});
+ inspect(selected);
+ for(const k of Object.keys(data.methods))$('row-'+k).classList.toggle('current',k===kind);
+}
+for(const [i,e] of data.examples.entries())$('pick').add(new Option(e.label,i));
+$('pick').value='1';
+for(const [k,m] of Object.entries(data.methods)){
+ if(k!=='baseline'){const b=document.createElement('button');b.textContent=m.label;b.dataset.kind=k;b.onclick=()=>{kind=k;draw()};$('methods').append(b)}
+ const s=m.stats;tr(document.querySelector('#summary tbody'),[m.label,fmt(s.seconds,3),fmt(s.speed)+'×',fmt(s.peak,3),fmt(s.lpips,3),fmt(s.clip),fmt(s.skips,1)],'row-'+k);
+}
+$('pick').onchange=$('reset').onclick=()=>{live=null; draw()};
+$('start').hidden=!data.token;
+$('start').onclick=async()=>{
+ const controls=[...document.querySelectorAll('button,select')]; controls.forEach(b=>b.disabled=true);
+ $('status').textContent='Выполняются четыре генерации и расчёт метрик. Пока видны предыдущие результаты.';
+ try{
+  const r=await fetch('/generate',{method:'POST',headers:{'X-Demo-Token':data.token,'Content-Type':'application/json'},body:JSON.stringify({index:Number($('pick').value)})});
+  if(!r.ok)throw Error();live=await r.json();draw()
+ }catch(e){$('status').textContent='Новый запуск не завершён. Проверьте журнал сервера. На экране остались предыдущие результаты.'}
+ finally{controls.forEach(b=>b.disabled=false)}
+};
+draw();
+</script>
+</html>
