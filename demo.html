@@ -1,130 +1,279 @@
 <!doctype html>
 <html lang="ru">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PixArt-α · Сравнение кэширования</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>PixArt-α · Сравнение методов кэширования</title>
 <style>
-*{box-sizing:border-box}body{background:#f5f6f3;color:#172f3c;margin:0;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1250px;padding:24px 36px 60px;margin:auto}
-header,.row,.methods,.line,.legend,.images,.controls{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-header,.row,.line{justify-content:space-between}header{border-bottom:1px solid #c5d3d2;padding-bottom:14px;color:#475e65;font-size:14px}
-header b{color:#006c65;font-size:18px}h1{font: bold 34px/1.12 Georgia,serif;letter-spacing:-.6px;margin:22px 0 12px}
-h2{font-size:20px;margin:0}p{margin:0}small,#status,.legend,#meta,.hint{font-size:14px;color:#485f69}
-button,select{border:1px solid #bfcece;border-radius:6px;padding:10px 14px;background:white;font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,select:focus-visible{outline:3px solid #dba260}button:hover,select:hover{border-color:#006c65}button:disabled{opacity:.58;cursor:wait}
-#start{background:#006c65;color:white;font-weight:600;border-color:#006c65}button.active{background:#173942;color:white;border-color:#173942}
-.controls{gap:10px}#status{min-height:23px;margin-bottom:10px}
-#prompt{font-size:19px;font-weight:600;line-height:1.25;max-width:860px}
-#meta{margin:6px 0 17px}#showcase{display:grid;grid-template-columns:1.13fr 1fr;gap:32px}
-.images{flex-wrap:nowrap;align-items:start;gap:12px}
-figure{margin:0;flex:1;min-width:0}img{width:100%;display:block;aspect-ratio:1;object-fit:contain;background:#d7e4e0;border-radius:4px}
-figcaption{font-size:15px;font-weight:600;display:flex;justify-content:space-between;margin-top:7px}
-.methods{gap:6px;margin-bottom:12px}.methods button{padding:7px 10px;font-size:15px}.methods button.active{background:#006c65}
-#spec{font-size:15px;color:#45606b}
-table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}td,th{text-align:right;padding:6px 7px;border-bottom:1px solid #d3dddd}
-td:first-child,th:first-child{text-align:left;padding-left:0}th{font-weight:500;color:#526972;font-size:13px}
-#compare td:last-child{font-weight:600;color:#006c65}
-#timeline{margin-top:18px;padding:16px 0;border-top:1px solid #c5d3d2}
-.legend{gap:13px}.legend span:before{content:"";display:inline-block;width:11px;height:11px;margin-right:6px;background:#006c65}
-.legend .skip:before{background:#efbb8d}
-#steps{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin:10px 0 6px}
-#steps button{padding:7px 0;background:#006c65;border:none;color:white;font-weight:600;border-radius:3px}
-#steps button.skip{background:#efbb8d;color:#49270e}#steps button.chosen{outline:2px solid #173942;outline-offset:1px}
-#stepinfo{color:#355868;font-size:15px;min-height:23px}
-#summary{border-top:1px solid #c5d3d2;padding-top:16px;overflow:auto}#summary table{min-width:640px}#summary td{padding-top:10px;padding-bottom:10px}
-#summary tr.current{background:#e0eeeb}#summary tr.current td:first-child{color:#006c65;font-weight:600}
-[hidden]{display:none!important}#reset{padding:9px 11px;font-size:14px}
-@media(max-width:970px){#showcase{grid-template-columns:1fr;gap:20px}main{padding:18px}#steps{grid-template-columns:repeat(10,1fr)}h1{font-size:28px}#prompt{font-size:17px}.images{gap:8px}figcaption{flex-direction:column}}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f8;color:#142941;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:20px 24px 48px}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,2.2vw,30px);letter-spacing:-.8px}h2{font-size:22px;letter-spacing:-.5px}
+.row,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row{justify-content:space-between}
+nav{gap:4px;background:#e4eaf0;padding:4px;border-radius:12px}
+button{cursor:pointer;border:none;border-radius:8px;padding:8px 13px;font:inherit;font-size:14px;font-weight:600;background:transparent;color:#41566d}
+button:hover{background:#d4e0ea}button[aria-pressed=true]{background:white;color:#095b58;box-shadow:0 1px 4px #0f25351c}
+button:disabled{opacity:.6;cursor:wait}
+#run{background:#115e59;color:white;padding:11px 17px}#run:hover{background:#104c49}
+#reset{color:#006b63;text-decoration:underline}
+small,.sub{font-size:13px;color:#52667c}
+#status{color:#08675f;font-weight:600}
+#controls{margin:16px 0 10px}
+#legend{font-size:13px;margin-bottom:10px}
+#legend i{display:inline-block;width:120px;height:10px;border-radius:3px;background:linear-gradient(90deg,#101831,#8340ab,#ed5265,#ffb042,#fff5ae);vertical-align:middle}
+#cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:12px 0}
+article,section{background:white;border:1px solid #dbe3ec;border-radius:15px;padding:14px;min-width:0}
+article h2{font-size:17px;letter-spacing:-.3px}
+img,canvas{display:block;width:100%;aspect-ratio:1;border-radius:8px;margin:10px 0}
+.time{font-weight:700;font-size:21px;letter-spacing:-.5px}
+.saving{font-weight:650;font-size:14px;color:#00746b}.slow,#error{color:#ac4218}
+.track{background:#e9eef3;height:7px;border-radius:5px;margin:6px 0 10px}
+.track div{height:100%;background:#10887e;border-radius:inherit}
+article:first-child .track div{background:#526982}
+.metric{font-size:14px;margin-top:3px;gap:2px;color:#42576c}.metric b{color:#142941}
+#finding,#decision{background:#ddf3ef;padding:12px 16px;border-radius:10px;color:#134e4b;margin-bottom:8px}
+section{margin-top:20px;padding:22px}
+section p{margin-top:10px}
+#plot{min-width:690px} .scroll{overflow:auto}
+#chart{width:100%;display:block;cursor:pointer}
+#steps{display:grid;grid-template-columns:repeat(20,1fr);gap:5px;padding:5px 4px 8px}
+#steps button{padding:8px 0}
+.full{background:#dfe9f6;color:#234f83}.reuse{background:#cff2e9;color:#06645c}
+#steps button[aria-pressed=true]{outline:2px solid #162c44;outline-offset:1px}
+#decision{margin:9px 0 0}
+table{border-collapse:collapse;width:100%;white-space:nowrap;margin:12px 0}
+td,th{text-align:right;padding:11px 8px;border-bottom:1px solid #dee5ec}
+th{font-size:13px;color:#50647b}th:first-child,td:first-child{text-align:left}
+[hidden]{display:none!important}
+@media(max-width:1000px){main{padding:14px}#cards{gap:8px}article{padding:9px}button{padding:7px 9px}article .sub{font-size:11px}}
+@media(max-width:780px){#cards{grid-template-columns:repeat(2,1fr)}section{padding:12px}article h2{font-size:15px}.metric,.saving{font-size:12px}.time{font-size:17px}main{padding:10px}#scenes{display:grid;grid-template-columns:1fr 1fr;width:100%}button{font-size:13px;padding:7px}article .sub{min-height:32px}.row{gap:5px}.metric{gap:1px}}
 </style>
 <main>
-<header><b>PixArt-α XL/2</b><span>COCO val2017 · 256 × 256 · 20 шагов · CFG 4,5</span><span id="mode"></span></header>
-<div class="row"><h1>Что меняет кэширование</h1>
-<div class="controls"><select id="pick" aria-label="Пример по LPIPS для схемы с двумя порогами"></select><button id="start">Сгенерировать заново</button><button id="reset" hidden>Вернуть замеры</button></div></div>
-<div id="status" aria-live="polite"></div>
-<p id="prompt"></p><div id="meta"></div>
-<section id="showcase">
-<div class="images">
-<figure><img id="original" alt="Генерация без кэша"><figcaption>Без кэша <span id="refTime"></span></figcaption></figure>
-<figure><img id="cached" alt="Генерация с кэшем"><figcaption><span id="variant"></span><span id="varTime"></span></figcaption></figure>
+<header class="row">
+<div><small>PixArt-α XL/2　·　256 × 256　·　20 шагов</small>
+<h1>Как кэш меняет скорость и изображение</h1></div>
+<div class="row"><small id="status" role="status"></small><button id="reset" hidden>Вернуть исходный замер</button><button id="run" hidden>▶　Сгенерировать заново</button></div>
+</header>
+<p id="error" role="alert"></p>
+<div class="row" id="controls">
+<nav id="scenes" aria-label="Сцена"></nav>
+<nav id="views" aria-label="Вид сравнения"></nav>
 </div>
-<div>
-<div class="methods" id="methods"></div><p id="spec"></p>
-<table id="compare"><thead><tr><th>Один запрос</th><th>Без кэша</th><th>С кэшем</th></tr></thead><tbody></tbody></table>
-<p class="hint">Чем ниже LPIPS, тем ближе изображение к эталону. CLIPScore оценивает соответствие тексту.</p>
-</div>
+<div class="row"><span id="prompt" lang="en"></span><small id="meta"></small></div>
+<div id="legend" hidden>Разница пикселей (среднее по модулям разностей RGB)　0 <i></i> 255　Чем светлее, тем сильнее изменение. Шкала общая для трёх карт.</div>
+<div id="cards"></div>
+<p id="finding"></p>
+<p class="sub">Полосы показывают время генерации при одинаковом начальном шуме. LPIPS измеряет отличие от эталона, CLIPScore — соответствие тексту. Стрелки указывают желательное направление.</p>
+<section>
+<div class="row"><h2>Когда модель использует кэш</h2><nav id="methods" aria-label="Стратегия"></nav></div>
+<p id="rule"></p>
+<p class="row sub"><span><b style="color:#285991">● Пересчёт группы</b>　　 <b style="color:#008376">● Поправка из кэша</b></span><span id="key">Сплошная линия — накопленное изменение　 <b style="color:#b55110">┄ Порог</b></span></p>
+<div class="scroll"><div id="plot"><svg id="chart" viewBox="0 0 1000 160" aria-label="Сумма изменений перед решением на каждом шаге"></svg><div id="steps"></div></div></div>
+<div id="decision" aria-live="polite"></div>
+<p class="sub" id="calls"></p>
 </section>
-<section id="timeline"><div class="line"><h2 id="stepTitle"></h2><div class="legend"><span>Пересчёт</span><span class="skip">Из кэша</span></div></div>
-<div id="steps"></div><p id="stepinfo" aria-live="polite"></p></section>
-<section id="summary"><h2>Все 200 тестовых запросов</h2>
-<table><thead><tr><th>Обновление</th><th>Среднее, с</th><th>Ускорение</th><th>Пик, ГиБ</th><th>LPIPS ↓</th><th>CLIPScore ↑</th><th>Пропусков</th></tr></thead>
-<tbody></tbody></table>
-<p class="hint">Замеры на Apple M4 Pro. Время включает проверку кэша и декодирование VAE. Память тензоров MPS измерялась с паузой 2 мс.</p></section>
+<section>
+<h2>Средние результаты на 200 запросах</h2>
+<p>Цель — ускорение ≥ 1,20× при LPIPS ≤ 0,15 и снижении CLIPScore максимум на 1 балл.</p>
+<div class="scroll"><table><thead><tr><th>Метод</th><th>Время ↓</th><th>Экономия</th><th>Ускорение ↑</th><th>LPIPS ↓</th><th>Δ CLIPScore ↑</th><th>Пик памяти</th><th>Цель</th></tr></thead><tbody></tbody></table></div>
+<p id="conclusion"></p>
+<p class="sub">Таблица содержит результаты сохранённого теста. Повторная генерация меняет только выбранный пример. Четыре сцены занимают места 1, 100, 180 и 200 при сортировке по возрастанию LPIPS метода с двумя порогами.</p>
+</section>
 </main>
 <script>
 const data=/*PAYLOAD*/;
-const $=id=>document.getElementById(id),fmt=(x,n=2)=>Number(x).toFixed(n).replace('.',',');
-let kind='dual',live=null,selected=1;
-const example=()=>data.examples[Number($('pick').value)];
-const current=()=>live||example().images;
-function tr(parent,values,id){
- const r=parent.insertRow(); if(id)r.id=id;
- for(const v of values)r.insertCell().textContent=v;
+const $=id=>document.getElementById(id)
+const fmt=(x,n=3)=>x.toFixed(n).replace('.',',')
+const specs=data.methods, names=Object.keys(specs), variants=names.slice(1)
+const scenes={
+  227630:['Скамейка','Сравните тень под скамейкой и линию горизонта.'],
+  222189:['Кайтсёрферы','Посмотрите на следы пены за обеими фигурами.'],
+  234516:['Автобус','Сравните окна верхнего этажа, фары и решётку.'],
+  811309:['Бейсболист','Сравните поворот и масштаб игрока. Даже при смене ракурса текст может по-прежнему подходить.']
 }
-function inspect(i){
- selected=i;const rec=current()[kind],p=data.methods[kind].policy;
- const last=rec.mask.lastIndexOf('1',i-1);
- let desc='Шаг '+(i+1)+'. ';
- if(!i||i===19)desc+='Обязательный пересчёт.';
- else if(p.interval)desc+='Фиксированный интервал k = '+p.interval+'.';
- else{
-   let sum=0; for(let t=last+1;t<=i;t++)sum+=rec.changes[t];
-   const tau=i<10?p.early:p.late;
-   desc+='Изменение '+fmt(rec.changes[i],4)+', сумма '+fmt(sum,4)+', порог '+fmt(tau,4)+'.';
-   if(i-last===4)desc+=' Достигнут лимит пропусков.';
- }
- if(rec.mask[i]==='0')desc+=' Поправка с шага '+(last+1)+'.';
- else if(i>0&&i<19)desc+=' Кэш обновлён.';
- $('stepinfo').textContent=desc;
- [...$('steps').children].forEach((b,j)=>b.classList.toggle('chosen',i===j));
+let index=1, method='dual', step=11, maps=false
+const fresh=new Map()
+const example=()=>data.examples[index]
+const current=()=>fresh.get(index)||example().images
+const scene=e=>scenes[e.row.caption_id]||[e.label,'']
+function options(id,labels,active,select){
+  const box=$(id)
+  box.replaceChildren()
+  labels.forEach((label,i)=>{
+    const button=document.createElement('button')
+    button.textContent=label
+    button.setAttribute('aria-pressed',i===active)
+    button.onclick=()=>{
+      for(const item of box.children) item.setAttribute('aria-pressed',item===button)
+      select(i)
+    }
+    box.append(button)
+  })
 }
-function draw(){
- const eg=example(),rec=current()[kind],ref=current().baseline,method=data.methods[kind];
- $('prompt').textContent=eg.row.prompt;
- $('meta').textContent='COCO '+eg.row.caption_id+' · seed '+eg.row.seed+' · одинаковый начальный шум';
- $('mode').textContent=live?'Новый запуск':data.token?'Локальное демо':'Сохранённые результаты';
- $('reset').hidden=!live;
- $('status').textContent=live?'Выполнены четыре генерации. Ниже приведены исходные итоги теста.':eg.local?'Примеры пересчитаны на этом устройстве. Порядок соответствует исходному тесту.':'Пары упорядочены по возрастанию LPIPS для схемы с двумя порогами.';
- $('original').src=ref.image;$('cached').src=rec.image;
- $('variant').textContent=method.label;$('refTime').textContent=fmt(ref.seconds,3)+' с';$('varTime').textContent=fmt(rec.seconds,3)+' с';
- $('spec').textContent=method.desc;
- document.querySelectorAll('#methods button').forEach(b=>{b.classList.toggle('active',kind===b.dataset.kind);b.setAttribute('aria-pressed',kind===b.dataset.kind)});
- const table=$('compare').tBodies[0];table.replaceChildren();
- tr(table,['Ускорение','1,00×',fmt(ref.seconds/rec.seconds)+'×']);
- tr(table,['Пик памяти, ГиБ',fmt(ref.peak_bytes/2**30,3),fmt(rec.peak_bytes/2**30,3)]);
- tr(table,['LPIPS','0,000',fmt(rec.lpips,3)]);
- tr(table,['CLIPScore',fmt(ref.clip_score),fmt(rec.clip_score)]);
- $('stepTitle').textContent='Пропущено '+[...rec.mask].filter(c=>c==='0').length+' из 20 пересчётов группы блоков';
- $('steps').replaceChildren();
- [...rec.mask].forEach((v,i)=>{const b=document.createElement('button');b.textContent=i+1;b.className=v==='0'?'skip':'';b.onclick=()=>inspect(i);b.title=v==='0'?'Повторное использование':'Полный расчёт';$('steps').append(b)});
- inspect(selected);
- for(const k of Object.keys(data.methods))$('row-'+k).classList.toggle('current',k===kind);
+function difference(ref,img){
+  const canvas=document.createElement('canvas')
+  const w=canvas.width=ref.naturalWidth,h=canvas.height=ref.naturalHeight
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})
+  ctx.drawImage(ref,0,0)
+  const a=ctx.getImageData(0,0,w,h).data
+  ctx.drawImage(img,0,0)
+  const frame=ctx.getImageData(0,0,w,h),b=frame.data
+  const colors=[[16,24,49],[131,64,171],[237,82,101],[255,176,66],[255,245,174]]
+  for(let i=0;i<b.length;i+=4){
+    const d=(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]))/3
+    const t=4*d/255,j=Math.min(3,Math.floor(t))
+    for(let c=0;c<3;c++) b[i+c]=colors[j][c]+(t-j)*(colors[j+1][c]-colors[j][c])
+  }
+  ctx.putImageData(frame,0,0)
+  canvas.setAttribute('aria-label','Карта отличий · '+img.alt)
+  return canvas
 }
-for(const [i,e] of data.examples.entries())$('pick').add(new Option(e.label,i));
-$('pick').value='1';
-for(const [k,m] of Object.entries(data.methods)){
- if(k!=='baseline'){const b=document.createElement('button');b.textContent=m.label;b.dataset.kind=k;b.onclick=()=>{kind=k;draw()};$('methods').append(b)}
- const s=m.stats;tr(document.querySelector('#summary tbody'),[m.label,fmt(s.seconds,3),fmt(s.speed)+'×',fmt(s.peak,3),fmt(s.lpips,3),fmt(s.clip),fmt(s.skips,1)],'row-'+k);
+const delta=(s,base)=> (s>base?'+':'−')+fmt(100*Math.abs(1-s/base),1)+' %'
+function metric(title,value){
+  return '<div class="row metric"><span>'+title+'</span><b>'+value+'</b></div>'
 }
-$('pick').onchange=$('reset').onclick=()=>{live=null; draw()};
-$('start').hidden=!data.token;
-$('start').onclick=async()=>{
- const controls=[...document.querySelectorAll('button,select')]; controls.forEach(b=>b.disabled=true);
- $('status').textContent='Выполняются четыре генерации и расчёт метрик. Пока видны предыдущие результаты.';
- try{
-  const r=await fetch('/generate',{method:'POST',headers:{'X-Demo-Token':data.token,'Content-Type':'application/json'},body:JSON.stringify({index:Number($('pick').value)})});
-  if(!r.ok)throw Error();live=await r.json();draw()
- }catch(e){$('status').textContent='Новый запуск не завершён. Проверьте журнал сервера. На экране остались предыдущие результаты.'}
- finally{controls.forEach(b=>b.disabled=false)}
-};
-draw();
+function compare(){
+  const e=example(), images=current(), base=images.baseline.seconds
+  $('prompt').textContent=e.row.prompt
+  $('meta').textContent='COCO '+e.row.caption_id+'　·　seed '+e.row.seed
+  $('legend').hidden=!maps
+  $('cards').replaceChildren()
+  const max=Math.max(...names.map(k=>images[k].seconds))
+  const photos=names.map(k=>{
+    const v=images[k], ref=k==='baseline', s=v.seconds
+    const card=document.createElement('article')
+    card.innerHTML='<h2>'+specs[k].label+'</h2><div class="sub">'+specs[k].desc+'</div><img>'+
+      '<div class="row"><span class="time">'+fmt(s)+' с</span><span class="saving '+(s>base?'slow':'')+'">'+(ref?'Эталон':delta(s,base))+'</span></div>'+
+      '<div class="track"><div style="width:'+100*s/max+'%"></div></div>'+
+      metric('Ускорение ↑',fmt(base/s,2)+'×')+metric('LPIPS ↓',ref?'—':fmt(v.lpips))+
+      metric('CLIPScore ↑',fmt(v.clip_score,2))+metric('Пик памяти',fmt(v.peak_bytes/2**30,2)+' ГиБ')
+    const img=card.querySelector('img')
+    img.alt=scene(e)[0]+' · '+specs[k].label
+    img.src=v.image
+    if(maps&&!ref) img.style.visibility='hidden'
+    $('cards').append(card)
+    return img
+  })
+  if(maps) Promise.all(photos.map(img=>img.decode())).then(()=>{
+    if(photos[0].isConnected) for(const img of photos.slice(1)) img.replaceWith(difference(photos[0],img))
+  }).catch(()=>{if(photos[0].isConnected) $('error').textContent='Не удалось построить карты отличий.'})
+  const best=(keys,field)=>keys.reduce((a,b)=>images[a][field]<=images[b][field]?a:b)
+  const fast=best(names,'seconds'), close=best(variants,'lpips')
+  $('finding').textContent=(fast===close?
+    '«'+specs[fast].label+'» даёт минимальное время и самый низкий LPIPS среди методов с кэшем. ':
+    'Быстрее всех — «'+specs[fast].label+'». Ближе всего к эталону по LPIPS — «'+specs[close].label+'». ')+scene(e)[1]
+}
+// Use recorded decisions. CSV changes are rounded, so only reconstruct the sum for display.
+function trace(v,p){
+  let sum=0,last=0
+  return [...v.mask].map((flag,i)=>{
+    const change=v.changes[i]||0
+    sum+=change
+    const record={full:flag==='1',last,sum,change,limit:i<10?p.early:p.late}
+    if(record.full){sum=0;last=i}
+    return record
+  })
+}
+function graph(rows){
+  const x=i=>25+50*i, top=Math.max(.8,...rows.flatMap(r=>[r.sum,r.limit]))
+  const y=v=>144-124*v/top
+  let svg='<rect x="'+50*step+'" width="50" height="158" fill="#edf3f8" rx="6"/>'
+  for(let j=0;j<=4;j++){
+    const v=j*top/4
+    svg+='<path d="M20 '+y(v)+'H980" stroke="#dbe3ec"/><text x="0" y="'+(y(v)-4)+'" fill="#52667c" font-size="12">'+fmt(v,1)+'</text>'
+  }
+  svg+='<path d="M0 '+y(rows[0].limit)+'H500 V'+y(rows[10].limit)+'H1000" fill="none" stroke="#cc6016" stroke-dasharray="7 4" stroke-width="2.5"/>'
+  svg+='<polyline fill="none" stroke="#456484" stroke-width="2" points="'+rows.map((r,i)=>x(i)+','+y(r.sum)).join(' ')+'"/>'
+  rows.forEach((r,i)=>{
+    svg+='<circle cx="'+x(i)+'" cy="'+y(r.sum)+'" r="'+(i===step?8:5.5)+'" fill="'+(r.full?'#285991':'#008376')+'" stroke="white" stroke-width="2"><title>Шаг '+(i+1)+' · '+fmt(r.sum,4)+'</title></circle>'
+  })
+  $('chart').innerHTML=svg
+}
+function explain(){
+  const p=specs[method].policy, rows=trace(current()[method],p), r=rows[step]
+  const skips=rows.filter(row=>!row.full).length, length=p.stop-p.start
+  $('rule').textContent='Блоки '+p.start+'–'+(p.stop-1)+'. '+(p.interval?
+    'Пересчёт по расписанию с шагом '+p.interval+', начиная с первого. Последний шаг всегда полный.':
+    'Изменения входа складываются до достижения порога. После пересчёта сумма обнуляется.'+
+    (p.early!==p.late?' С шага 11 порог меняется с '+fmt(p.early,4)+' на '+fmt(p.late,4)+'.':''))
+  $('key').hidden=!!p.interval
+  $('chart').style.display=p.interval?'none':'block'
+  if(!p.interval) graph(rows)
+  options('steps',rows.map((_,i)=>i+1),step,chooseStep)
+  rows.forEach((row,i)=>{
+    const btn=$('steps').children[i]
+    btn.className=row.full?'full':'reuse'
+    btn.title=row.full?'Пересчёт':'Поправка шага '+(row.last+1)
+  })
+  const forced=step===0||step===rows.length-1?'Обязательный пересчёт на первом и последнем шагах. ':
+    step-r.last===4?'Достигнут лимит в три пропуска подряд. ':''
+  const detail=p.interval?'': 'Изменение '+fmt(r.change,4)+'. Сумма '+fmt(r.sum,4)+(r.sum>=r.limit?' ≥ ':' < ')+ 'порог '+fmt(r.limit,4)+'. '
+  $('decision').innerHTML='<b>Шаг '+(step+1)+'.</b> '+detail+forced+(r.full?
+    '<b>Группа пересчитана.</b> Сохранена новая поправка.'+(p.interval?'':' Сумма сброшена.'):
+    '<b>К текущему входу прибавлена поправка шага '+(r.last+1)+'.</b>')
+  $('calls').textContent='Пропуски группы на '+skips+' из 20 шагов сэкономили '+skips+' × '+length+' = '+skips*length+' из 560 вызовов блоков. Все 20 шагов диффузии выполнены. Выберите номер шага для разбора.'
+}
+function chooseStep(i){
+  step=i
+  explain()
+  $('steps').children[i].focus({preventScroll:true})
+}
+$('chart').onclick=e=>{
+  const rect=$('chart').getBoundingClientRect()
+  chooseStep(Math.min(19,Math.floor(20*(e.clientX-rect.left)/rect.width)))
+}
+function summary(){
+  const base=specs.baseline.stats.seconds
+  for(const k of names){
+    const s=specs[k].stats, ref=k==='baseline'
+    const pass=s.speed>=1.2&&s.lpips<=.15&&s.clip_delta>=-1
+    const row=document.querySelector('tbody').insertRow()
+    for(const value of [specs[k].label,fmt(s.seconds)+' с',ref?'—':fmt(100*(1-s.seconds/base),1)+' %',
+      fmt(s.speed)+'×',ref?'—':fmt(s.lpips),ref?'—':fmt(s.clip_delta),fmt(s.peak,2)+' ГиБ',ref?'Эталон':pass?'Да':'Нет']){
+      row.insertCell().textContent=value
+    }
+    if(!ref) row.lastChild.className=pass?'saving':'saving slow'
+  }
+  const best=field=>specs[variants.reduce((a,b)=>specs[a].stats[field]<=specs[b].stats[field]?a:b)]
+  const closest=best('lpips')
+  $('conclusion').textContent='Минимальное время — «'+best('seconds').label+'». Наименьшее среднее отличие от эталона — «'+closest.label+'».'+
+    (closest.stats.speed<1.2?' Ускорение этого метода ниже цели ('+fmt(closest.stats.speed)+'× при требуемых 1,20×).':'')
+}
+function render(){
+  $('status').textContent=fresh.has(index)?'Новый запуск':example().local?'Локальный замер':'Сохранённый замер'
+  $('reset').hidden=!fresh.has(index)
+  compare()
+  explain()
+}
+options('scenes',data.examples.map(e=>scene(e)[0]),index,i=>{index=i;$('error').textContent='';render()})
+options('views',['Изображения','Карты отличий'],0,i=>{maps=!!i;compare()})
+options('methods',variants.map(k=>specs[k].label),2,i=>{method=variants[i];explain()})
+$('reset').onclick=()=>{fresh.delete(index);render()}
+if(data.token){
+  $('run').hidden=false
+  $('run').onclick=async()=>{
+    const controls=[$('run'),$('reset'),...$('scenes').children]
+    controls.forEach(b=>b.disabled=true)
+    $('error').textContent=''
+    const start=performance.now()
+    const tick=()=>{$('status').textContent='Генерация четырёх вариантов · '+Math.floor((performance.now()-start)/1000)+' с'}
+    tick()
+    const timer=setInterval(tick,1000)
+    try{
+      const response=await fetch('/generate',{method:'POST',headers:{'X-Demo-Token':data.token,'Content-Type':'application/json'},body:JSON.stringify({index})})
+      if(!response.ok) throw Error(response.status)
+      fresh.set(index,await response.json())
+    }catch{
+      $('error').textContent='Генерация не удалась. Проверьте терминал сервера. На экране остались предыдущие результаты.'
+    }finally{
+      clearInterval(timer)
+      controls.forEach(b=>b.disabled=false)
+      render()
+    }
+  }
+}
+summary()
+render()
 </script>
 </html>
