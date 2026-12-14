@@ -38,7 +38,7 @@ td:first-child,th:first-child{text-align:left;padding-left:0}th{font-weight:500;
 <main>
 <header><b>PixArt-α XL/2</b><span>COCO val2017 · 256 × 256 · 20 шагов · CFG 4,5</span><span id="mode"></span></header>
 <div class="row"><h1>Что меняет кэширование</h1>
-<div class="controls"><select id="pick" aria-label="Пример по LPIPS двух порогов"></select><button id="start">Сгенерировать заново</button><button id="reset" hidden>Вернуть замеры</button></div></div>
+<div class="controls"><select id="pick" aria-label="Пример по LPIPS для схемы с двумя порогами"></select><button id="start">Сгенерировать заново</button><button id="reset" hidden>Вернуть замеры</button></div></div>
 <div id="status" aria-live="polite"></div>
 <p id="prompt"></p><div id="meta"></div>
 <section id="showcase">
@@ -49,7 +49,7 @@ td:first-child,th:first-child{text-align:left;padding-left:0}th{font-weight:500;
 <div>
 <div class="methods" id="methods"></div><p id="spec"></p>
 <table id="compare"><thead><tr><th>Один запрос</th><th>Без кэша</th><th>С кэшем</th></tr></thead><tbody></tbody></table>
-<p class="hint">LPIPS показывает отличие от эталона. Чем выше CLIPScore, тем ближе изображение к тексту.</p>
+<p class="hint">Чем ниже LPIPS, тем ближе изображение к эталону. CLIPScore оценивает соответствие тексту.</p>
 </div>
 </section>
 <section id="timeline"><div class="line"><h2 id="stepTitle"></h2><div class="legend"><span>Пересчёт</span><span class="skip">Из кэша</span></div></div>
@@ -57,7 +57,7 @@ td:first-child,th:first-child{text-align:left;padding-left:0}th{font-weight:500;
 <section id="summary"><h2>Все 200 тестовых запросов</h2>
 <table><thead><tr><th>Обновление</th><th>Среднее, с</th><th>Ускорение</th><th>Пик, ГиБ</th><th>LPIPS ↓</th><th>CLIPScore ↑</th><th>Пропусков</th></tr></thead>
 <tbody></tbody></table>
-<p class="hint">Архивный прогон на Apple M4 Pro. Пик памяти активных тензоров MPS измерен с паузой 2 мс между опросами. Время включает проверку кэша и декодирование VAE.</p></section>
+<p class="hint">Замеры на Apple M4 Pro. Время включает проверку кэша и декодирование VAE. Память тензоров MPS измерялась с паузой 2 мс.</p></section>
 </main>
 <script>
 const data=/*PAYLOAD*/;
@@ -92,7 +92,7 @@ function draw(){
  $('meta').textContent='COCO '+eg.row.caption_id+' · seed '+eg.row.seed+' · одинаковый начальный шум';
  $('mode').textContent=live?'Новый запуск':data.token?'Локальное демо':'Сохранённые результаты';
  $('reset').hidden=!live;
- $('status').textContent=live?'Выполнены четыре генерации. Ниже приведены исходные итоги теста.':eg.local?'Примеры пересчитаны на этом устройстве. Порядок соответствует исходному тесту.':'Примеры отсортированы по LPIPS варианта с двумя порогами. Показаны сохранённые замеры.';
+ $('status').textContent=live?'Выполнены четыре генерации. Ниже приведены исходные итоги теста.':eg.local?'Примеры пересчитаны на этом устройстве. Порядок соответствует исходному тесту.':'Пары упорядочены по возрастанию LPIPS для схемы с двумя порогами.';
  $('original').src=ref.image;$('cached').src=rec.image;
  $('variant').textContent=method.label;$('refTime').textContent=fmt(ref.seconds,3)+' с';$('varTime').textContent=fmt(rec.seconds,3)+' с';
  $('spec').textContent=method.desc;
