@@ -92,6 +92,19 @@ def archive(allow_missing=False):
     return {"methods": methods, "examples": examples}
 
 
+def parse_request(body, count):
+    index = body["index"]
+    if type(index) is not int or not 0 <= index < count:
+        raise ValueError()
+    if "prompt" not in body:
+        return index, None
+    text = body["prompt"]
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 240:
+        raise ValueError()
+    text.encode("utf-8")
+    return index, text.strip()
+
+
 class Live:
     def __init__(self):
         import torch
@@ -108,22 +121,34 @@ class Live:
                 generate(self.pipe, batch(row, self.device))
             getattr(torch, self.device).synchronize()
 
-    def run(self, row, methods):
+    def run(self, row, methods, prompt=None):
         from benchmark import batch, timed
         from cache import Policy
+
+        # Keep the scene's noise and empty CFG branch. Only the text changes.
+        inputs = batch(row, self.device)
+        if prompt is not None:
+            from inputs import text_encoder
+
+            # Use local CPU weights once, outside the four generation timers.
+            embeds, mask = text_encoder("cpu")(prompt)
+            inputs["prompt_embeds"] = embeds.to(self.device)
+            inputs["prompt_attention_mask"] = mask.to(self.device)
+        else:
+            prompt = row["prompt"]
 
         out = {}
         for kind, spec in methods.items():
             policy = Policy(**spec["policy"]) if spec["policy"] else None
             print(kind, row["caption_id"], flush=True)
-            im, m = timed(self.pipe, batch(row, self.device), self.device, policy)
+            im, m = timed(self.pipe, inputs, self.device, policy)
             if policy is None:
                 ref = im
             buffer = BytesIO()
             im.save(buffer, format="PNG")
             m["changes"] = [float(x) for x in m["changes"].split()]
             out[kind] = dict(
-                image=png(buffer.getvalue()), **m, **self.scorer.compare(ref, im, row["prompt"])
+                image=png(buffer.getvalue()), **m, **self.scorer.compare(ref, im, prompt)
             )
         return out
 
@@ -170,15 +195,13 @@ def serve(data, port, preview, open_browser=False):
                 return self.reply(403, b"{}")
             try:
                 size = int(self.headers["Content-Length"])
-                if not 0 < size < 64:
+                if not 0 < size <= 4096:
                     raise ValueError()
-                index = json.loads(self.rfile.read(size))["index"]
-                if type(index) is not int or not 0 <= index < len(data["examples"]):
-                    raise ValueError()
+                index, prompt = parse_request(json.loads(self.rfile.read(size)), len(data["examples"]))
             except (ValueError, TypeError, KeyError):
                 return self.reply(400, b"{}")
             try:
-                result = runner.run(data["examples"][index]["row"], data["methods"])
+                result = runner.run(data["examples"][index]["row"], data["methods"], prompt)
                 self.reply(200, json.dumps(result, allow_nan=False).encode())
             except Exception:  # noqa: BLE001 - keep the UI available if inference fails.
                 traceback.print_exc()
@@ -196,7 +219,7 @@ def serve(data, port, preview, open_browser=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--open", action="store_true", help="Open the browser after warmup")
     parser.add_argument("--preview", action="store_true", help="Use only archived results")
     parser.add_argument("--export", type=Path, help="Save a self-contained offline HTML preview")

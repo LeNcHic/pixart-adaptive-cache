@@ -17,6 +17,14 @@ button:hover{background:#d4e0ea}button[aria-pressed=true]{background:white;color
 button:disabled{opacity:.6;cursor:wait}
 #run{background:#115e59;color:white;padding:11px 17px}#run:hover{background:#104c49}
 #reset{color:#006b63;text-decoration:underline}
+#editor{margin:0 0 12px}
+#text{flex:1 1 320px;min-width:0;background:white;color:inherit;font:inherit;padding:10px 12px;border:1px solid #b6c7d3;border-radius:8px}
+#text:focus{outline:2px solid #087869}
+#text:disabled{cursor:wait}
+#run:disabled{opacity:.65}
+#editor small{display:block;margin-top:6px}
+@media(max-width:780px){#scenes button:nth-child(5){grid-column:1/-1}}
+#prompt{overflow-wrap:anywhere;max-width:100%}
 small,.sub{font-size:13px;color:#52667c}
 #status{color:#08675f;font-weight:600}
 #controls{margin:16px 0 10px}
@@ -53,13 +61,21 @@ th{font-size:13px;color:#50647b}th:first-child,td:first-child{text-align:left}
 <header class="row">
 <div><small>PixArt-α XL/2　·　256 × 256　·　20 шагов</small>
 <h1>Как кэш меняет скорость и изображение</h1></div>
-<div class="row"><small id="status" role="status"></small><button id="reset" hidden>Вернуть исходный замер</button><button id="run" hidden>▶　Сгенерировать заново</button></div>
+<div class="row"><small id="status" role="status"></small><button id="reset" hidden>Вернуть исходный замер</button></div>
 </header>
 <p id="error" role="alert"></p>
 <div class="row" id="controls">
 <nav id="scenes" aria-label="Сцена"></nav>
 <nav id="views" aria-label="Вид сравнения"></nav>
 </div>
+<form id="editor" hidden>
+<div class="row">
+<input id="text" aria-label="Текст запроса" placeholder="Опишите сцену на английском" lang="en" required maxlength="240" spellcheck="false">
+<button id="run" type="submit">▶　Сгенерировать заново</button>
+</div>
+<small>Введите своё описание на английском. Все методы получат одинаковый начальный шум. Для нового текста потребуется время на обработку T5.</small>
+</form>
+<div id="results">
 <div class="row"><span id="prompt" lang="en"></span><small id="meta"></small></div>
 <div id="legend" hidden>Разница пикселей (среднее по модулям разностей RGB)　0 <i></i> 255　Чем светлее, тем сильнее изменение. Шкала общая для трёх карт.</div>
 <div id="cards"></div>
@@ -80,6 +96,7 @@ th{font-size:13px;color:#50647b}th:first-child,td:first-child{text-align:left}
 <p id="conclusion"></p>
 <p class="sub">Таблица содержит результаты сохранённого теста. Повторная генерация меняет только выбранный пример. Четыре сцены занимают места 1, 100, 180 и 200 при сортировке по возрастанию LPIPS метода с двумя порогами.</p>
 </section>
+</div>
 </main>
 <script>
 const data=/*PAYLOAD*/;
@@ -92,10 +109,12 @@ const scenes={
   234516:['Автобус','Сравните окна верхнего этажа, фары и решётку.'],
   811309:['Бейсболист','Сравните поворот и масштаб игрока. Даже при смене ракурса текст может по-прежнему подходить.']
 }
-let index=1, method='dual', step=11, maps=false
+const defaultIndex=1, customIndex=data.examples.length
+let index=defaultIndex, method='dual', step=11, maps=false
 const fresh=new Map()
-const example=()=>data.examples[index]
-const current=()=>fresh.get(index)||example().images
+const isCustom=()=>index===customIndex
+const example=()=>fresh.get(index)||data.examples[index]
+const current=()=>example().images
 const scene=e=>scenes[e.row.caption_id]||[e.label,'']
 function options(id,labels,active,select){
   const box=$(id)
@@ -135,8 +154,8 @@ function metric(title,value){
 }
 function compare(){
   const e=example(), images=current(), base=images.baseline.seconds
-  $('prompt').textContent=e.row.prompt
-  $('meta').textContent='COCO '+e.row.caption_id+'　·　seed '+e.row.seed
+  $('prompt').textContent=(data.token?'На изображениях — ':'')+e.row.prompt
+  $('meta').textContent=(e.row.caption_id?'COCO '+e.row.caption_id:'Свой запрос')+'　·　seed '+e.row.seed
   $('legend').hidden=!maps
   $('cards').replaceChildren()
   const max=Math.max(...names.map(k=>images[k].seconds))
@@ -241,19 +260,52 @@ function summary(){
     (closest.stats.speed<1.2?' Ускорение этого метода ниже цели ('+fmt(closest.stats.speed)+'× при требуемых 1,20×).':'')
 }
 function render(){
+  $('reset').hidden=isCustom()||!fresh.has(index)
+  $('results').hidden=$('views').hidden=!example()
+  if(!example()){
+    $('status').textContent=''
+    return
+  }
   $('status').textContent=fresh.has(index)?'Новый запуск':example().local?'Локальный замер':'Сохранённый замер'
-  $('reset').hidden=!fresh.has(index)
   compare()
   explain()
 }
-options('scenes',data.examples.map(e=>scene(e)[0]),index,i=>{index=i;$('error').textContent='';render()})
+function selectScene(i){
+  index=i
+  $('error').textContent=''
+  if(data.token){
+    $('editor').hidden=false
+    $('text').value=example()?.row.prompt||''
+    if(isCustom()) $('text').focus()
+  }
+  updateButton()
+  render()
+}
+function updateButton(){
+  const text=$('text').value.trim()
+  const unchanged=text===example()?.row.prompt
+  $('run').disabled=!text
+  $('run').textContent=unchanged?'▶　Сгенерировать заново':'▶　Сгенерировать'
+  $('prompt').hidden=!!data.token&&unchanged
+}
+const tabs=data.examples.map(e=>scene(e)[0])
+if(data.token) tabs.push('Своё')
+options('scenes',tabs,index,selectScene)
 options('views',['Изображения','Карты отличий'],0,i=>{maps=!!i;compare()})
 options('methods',variants.map(k=>specs[k].label),2,i=>{method=variants[i];explain()})
-$('reset').onclick=()=>{fresh.delete(index);render()}
+$('reset').onclick=()=>{fresh.delete(index);selectScene(index)}
 if(data.token){
-  $('run').hidden=false
-  $('run').onclick=async()=>{
-    const controls=[$('run'),$('reset'),...$('scenes').children]
+  $('text').oninput=updateButton
+  $('editor').onsubmit=async event=>{
+    event.preventDefault()
+    if($('run').disabled) return
+    const prompt=$('text').value.trim()
+    // Retain the selected preset's noise when editing its text.
+    const source=isCustom()?defaultIndex:index
+    const preset=data.examples[source]
+    const usePreset=!isCustom()&&prompt===preset.row.prompt
+    const payload=usePreset?{index:source}:{index:source,prompt}
+    const controls=[$('text'),$('run'),$('reset'),...$('scenes').children]
     controls.forEach(b=>b.disabled=true)
     $('error').textContent=''
     const start=performance.now()
@@ -261,19 +313,23 @@ if(data.token){
     tick()
     const timer=setInterval(tick,1000)
     try{
-      const response=await fetch('/generate',{method:'POST',headers:{'X-Demo-Token':data.token,'Content-Type':'application/json'},body:JSON.stringify({index})})
+      const response=await fetch('/generate',{method:'POST',headers:{'X-Demo-Token':data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)})
       if(!response.ok) throw Error(response.status)
-      fresh.set(index,await response.json())
+      const images=await response.json()
+      const result=usePreset?preset:{label:'Свой запрос',row:{prompt,seed:preset.row.seed}}
+      fresh.set(index,{...result,images})
+      $('text').value=prompt
     }catch{
-      $('error').textContent='Генерация не удалась. Проверьте терминал сервера. На экране остались предыдущие результаты.'
+      $('error').textContent='Генерация не удалась. Проверьте терминал сервера.'
     }finally{
       clearInterval(timer)
       controls.forEach(b=>b.disabled=false)
+      updateButton()
       render()
     }
   }
 }
 summary()
-render()
+selectScene(index)
 </script>
 </html>

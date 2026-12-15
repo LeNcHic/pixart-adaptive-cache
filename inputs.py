@@ -32,11 +32,7 @@ def initial_noise(seed):
     return torch.randn((1, 4, 32, 32), generator=rng).half()
 
 
-@torch.inference_mode()
-def encode(limit=None):
-    rows = read_data()[:limit]
-    device = device_name()
-    INPUTS.mkdir(exist_ok=True, parents=True)
+def text_encoder(device):
     tok = T5Tokenizer.from_pretrained(ROOT / "base/tokenizer", local_files_only=True)
     model = T5EncoderModel.from_pretrained(
         ROOT / "base/text_encoder", variant="fp16", dtype=torch.float16,
@@ -44,6 +40,7 @@ def encode(limit=None):
     ).eval().to(device)
     print("Encoding on", device, "dtype", model.dtype, flush=True)
 
+    @torch.inference_mode()
     def embedding(text):
         # Same preprocessing as PixArtAlphaPipeline(clean_caption=False).
         x = tok(text.lower().strip(), max_length=120, padding="max_length",
@@ -53,6 +50,15 @@ def encode(limit=None):
             raise RuntimeError("Invalid T5 embedding")
         return emb.contiguous(), x.attention_mask.cpu().contiguous()
 
+    return embedding
+
+
+@torch.inference_mode()
+def encode(limit=None):
+    rows = read_data()[:limit]
+    device = device_name()
+    INPUTS.mkdir(exist_ok=True, parents=True)
+    embedding = text_encoder(device)
     neg, neg_mask = embedding("")
     save_file({"negative_prompt_embeds": neg, "negative_prompt_attention_mask": neg_mask},
               INPUTS / "negative.safetensors")
